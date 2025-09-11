@@ -1,19 +1,90 @@
+"use client";
+
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import Link from "next/link";
 import {
   Card,
-  //   CardAction,
   CardContent,
-  //   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "./ui/button";
 import { Heart, MessageCircle } from "lucide-react";
-function PostCard({ post }) {
-  const likeLoading = false;
-  const liked = true;
+import { useSession } from "next-auth/react";
+import { useEffect, useState } from "react";
+import MarkdownRenderer from "./markdown-renderer";
+
+interface Post {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: string;
+  author: {
+    name: string | null;
+    image: string | null;
+  };
+  _count: {
+    comments: number;
+    likes: number;
+  };
+}
+
+function PostCard({
+  post,
+  showFullContent = false,
+}: {
+  post: Post;
+  showFullContent?: boolean;
+}) {
+  const { data: session } = useSession();
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(post._count.likes);
+  const [likeLoading, setLikeLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLikeStatus = async () => {
+      if (!session?.user?.id) {
+        setLikeLoading(false);
+        return;
+      }
+
+      try {
+        const response = await fetch(`/api/posts/${post.id}/like-status`);
+        if (response.ok) {
+          const data = await response.json();
+          setLiked(data.liked);
+        }
+      } catch (error) {
+        console.error("Failed to fetch like status:", error);
+      } finally {
+        setLikeLoading(false);
+      }
+    };
+
+    fetchLikeStatus();
+  }, [post.id, session?.user?.id]);
+
+  const handleLike = async () => {
+    if (!session) return;
+
+    try {
+      const response = await fetch(`/api/posts/${post.id}/like`, {
+        method: "POST",
+      });
+      const data = await response.json();
+
+      setLiked(data.liked);
+      setLikeCount((prev) => (data.liked ? prev + 1 : prev - 1));
+    } catch (error) {
+      console.error("Failed to toggle like:", error);
+    }
+  };
+  const content = showFullContent
+    ? post.content
+    : post.content.slice(0, 200) + (post.content.length > 200 ? "..." : "");
+  // const content =
+  //   post.content.slice(0, 200) + (post.content.length > 200 ? "..." : "");
   return (
     <Card>
       <CardHeader>
@@ -30,19 +101,25 @@ function PostCard({ post }) {
           </div>
         </div>
         <CardTitle className="text-xl">
-          <Link href={`/posts/${post.id}`} className="hover:underline">
-            {post.title}
-          </Link>
+          {showFullContent ? (
+            post.title
+          ) : (
+            <Link href={`/posts/${post.id}`} className="hover:underline">
+              {post.title}
+            </Link>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <p>Card Content</p>
+        <MarkdownRenderer content={content} />
       </CardContent>
       <CardFooter className="flex items-center space-x-4">
         <Button
           variant="ghost"
           size="sm"
           className="flex items-center space-x-1"
+          onClick={handleLike}
+          disabled={!session}
         >
           <Heart
             className={`h-4 w-4 ${
@@ -53,7 +130,7 @@ function PostCard({ post }) {
                   : ""
             }`}
           />
-          <span>10</span>
+          <span>{likeCount}</span>
         </Button>
         <Button
           variant="ghost"
@@ -61,7 +138,7 @@ function PostCard({ post }) {
           className="flex items-center space-x-1"
         >
           <MessageCircle className="h-4 w-4" />
-          <span>5</span>
+          <span>{post._count.comments}</span>
         </Button>
       </CardFooter>
     </Card>
