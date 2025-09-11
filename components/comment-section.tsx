@@ -25,7 +25,7 @@ export default function CommentSection({ postId }: { postId: string }) {
 
   useEffect(() => {
     fetchComments();
-  }, [postId]);
+  }, []);
 
   const fetchComments = async () => {
     try {

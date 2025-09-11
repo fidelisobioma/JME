@@ -5,7 +5,6 @@ import { PlusCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import AuthButton from "@/components/auth-button";
 import PostCard from "@/components/post-card";
-// import { Post } from "./generated/prisma";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 export default function Home() {
